@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>لوحة اسم المشروع</title>
+<title>لوحة مطبخ نورة للحلا</title>
 <meta name="theme-color" content="#132A26">
 <link rel="manifest" href="admin.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="اسم المشروع">
+<meta name="apple-mobile-web-app-title" content="مطبخ نورة للح…">
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -164,6 +164,7 @@
       <div class="field"><label for="sName">اسم المشروع</label><input type="text" id="sName" maxlength="60"></div>
       <div class="field"><label for="sTagline">العبارة تحت الاسم</label><input type="text" id="sTagline" maxlength="80" placeholder="مثال: حلا بيت بمكونات طازجة"></div>
       <div class="field"><label for="sMark">حرف الشعار</label><input type="text" id="sMark" maxlength="2" style="max-width:96px"></div>
+      <div class="field"><label for="sWhats">رقم واتساب المشروع (اختياري)</label><input type="tel" id="sWhats" class="ltr" inputmode="tel" maxlength="20" placeholder="05XXXXXXXX"><p class="hint">يطلع للعميل بعد الطلب كزر «تواصل معنا على واتساب».</p></div>
       <button class="btn sm" id="saveInfo" type="button">حفظ</button>
     </div>
 
@@ -648,6 +649,7 @@
     $('#sName').value = s.business_name || '';
     $('#sTagline').value = s.tagline || '';
     $('#sMark').value = s.mark_letter || '';
+    $('#sWhats').value = s.whatsapp_number || '';
     $('#sEmail').value = s.owner_email || '';
     $('#sTelegram').value = s.telegram_chat_id || '';
     $('#tgHint').textContent = cfg.telegram_ready ? 'البوت مجهز، حط رقم المحادثة.' : 'تنبيه تيليجرام يحتاج تجهيز من المطور أول.';
@@ -677,7 +679,9 @@
     save(e.currentTarget, { accepting_orders: $('#accepting').checked ? 'yes' : 'no', closed_message: $('#closedMsg').value });
   });
   $('#saveInfo').addEventListener('click', function (e) {
-    save(e.currentTarget, { business_name: $('#sName').value, tagline: $('#sTagline').value, mark_letter: $('#sMark').value });
+    var waRaw = $('#sWhats').value.trim();
+    if (waRaw && !U.normPhone(waRaw)) { U.toast('رقم الواتساب لازم يبدأ بـ 05 ويكون 10 أرقام'); $('#sWhats').focus(); return; }
+    save(e.currentTarget, { business_name: $('#sName').value, tagline: $('#sTagline').value, mark_letter: $('#sMark').value, whatsapp_number: U.normPhone(waRaw) });
   });
   $('#saveAlerts').addEventListener('click', function (e) {
     save(e.currentTarget, { owner_email: $('#sEmail').value, telegram_chat_id: U.latinDigits($('#sTelegram').value) });

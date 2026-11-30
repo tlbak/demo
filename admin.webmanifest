@@ -1,6 +1,6 @@
 {
-  "name": "لوحة اسم المشروع",
-  "short_name": "اسم المشروع",
+  "name": "لوحة مطبخ نورة للحلا",
+  "short_name": "مطبخ نورة للح…",
   "start_url": "./admin.html",
   "scope": "./",
   "display": "standalone",

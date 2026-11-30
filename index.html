@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>اسم المشروع · اطلب الآن</title>
+<title>مطبخ نورة للحلا · اطلب الآن</title>
 <meta name="theme-color" content="#B3315C">
-<meta name="description" content="اطلب أونلاين، ويوصلك طلبك لين الباب">
+<meta name="description" content="حلا بيت يوصلك لين الباب">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_SA">
-<meta property="og:title" content="اسم المشروع">
-<meta property="og:description" content="اطلب أونلاين، ويوصلك طلبك لين الباب">
+<meta property="og:title" content="مطبخ نورة للحلا">
+<meta property="og:description" content="حلا بيت يوصلك لين الباب">
 <meta property="og:url" content="https://tlbak.github.io/demo/">
 <meta property="og:image" content="https://tlbak.github.io/demo/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -21,6 +21,11 @@
 <link rel="stylesheet" href="app.css">
 <style>
   body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  /* Keep a focused field clear of the sticky bar when the on-screen keyboard shrinks the view. */
+  html { scroll-padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  .field { scroll-margin-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  .done .btn { width: 100%; }
+  .done-actions { width: 100%; display: flex; flex-direction: column; gap: 8px; }
   .shop { display: flex; align-items: center; gap: 14px; padding-top: 8px; }
   .shop h1 { font-size: 22px; }
   .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -100,12 +105,12 @@
       <h2 id="infoTitle">بيانات التوصيل</h2>
       <div class="field">
         <label for="name">الاسم</label>
-        <input type="text" id="name" autocomplete="name" maxlength="60">
+        <input type="text" id="name" autocomplete="name" enterkeyhint="next" maxlength="60">
         <p class="err" id="nameErr"></p>
       </div>
       <div class="field">
         <label for="phone">رقم الجوال</label>
-        <input type="tel" id="phone" class="ltr" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" maxlength="14">
+        <input type="tel" id="phone" class="ltr" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="05XXXXXXXX" maxlength="20">
         <p class="err" id="phoneErr"></p>
       </div>
       <fieldset class="field" id="slotsField">
@@ -115,12 +120,12 @@
       </fieldset>
       <div class="field">
         <label for="district">الحي</label>
-        <input type="text" id="district" maxlength="60" placeholder="مثال: النرجس">
+        <input type="text" id="district" autocomplete="address-level3" enterkeyhint="next" maxlength="60" placeholder="مثال: النرجس">
         <p class="err" id="districtErr"></p>
       </div>
       <div class="field">
         <label for="loc">رابط موقعك (اختياري)</label>
-        <input type="url" id="loc" class="ltr" inputmode="url" placeholder="https://maps.app.goo.gl/..." maxlength="300">
+        <input type="url" id="loc" class="ltr" inputmode="url" autocomplete="url" enterkeyhint="next" placeholder="https://maps.app.goo.gl/..." maxlength="300">
         <p class="hint">من خرائط قوقل: اضغط على موقعك، بعدها "مشاركة" وانسخ الرابط.</p>
         <p class="err" id="locErr"></p>
       </div>
@@ -144,7 +149,10 @@
     </div>
     <div class="summary" id="summary"></div>
     <p class="muted">بنتواصل معك على الجوال لتأكيد التسليم.</p>
-    <button class="btn ghost" id="newOrder" type="button">طلب جديد</button>
+    <div class="done-actions">
+      <a class="btn" id="waShop" href="#" target="_blank" rel="noopener" hidden>تواصل معنا على واتساب</a>
+      <button class="btn ghost" id="newOrder" type="button">طلب جديد</button>
+    </div>
   </section>
 </main>
 
@@ -167,6 +175,29 @@
   var catalog = null;
   var cart = {};          // product_id -> qty
   var MAX_QTY = 20;
+  var LAST_ORDER_MS = 2 * 3600 * 1000; // the confirmation survives a reload for two hours
+  var draftSlot = null;
+
+  // 1 قطعة وحدة، 2 قطعتين، 3-10 قطع، 11+ قطعة
+  function pieces(n) { return n === 1 ? 'قطعة وحدة' : n === 2 ? 'قطعتين' : n <= 10 ? n + ' قطع' : n + ' قطعة'; }
+
+  // The cart, slot and notes survive a reload while the customer is still filling the form.
+  function saveDraft() {
+    var slotEl = document.querySelector('input[name=slot]:checked');
+    U.store.set('draft', { cart: cart, notes: $('#notes').value, slot: slotEl ? slotEl.value : '' }, sessionStorage);
+  }
+  function restoreDraft() {
+    var d = U.store.get('draft', sessionStorage);
+    if (!d || !d.cart || Object.keys(cart).length) return;
+    var ids = {};
+    catalog.products.forEach(function (p) { ids[p.id] = true; });
+    Object.keys(d.cart).forEach(function (id) {
+      var q = Math.min(MAX_QTY, Math.floor(Number(d.cart[id]) || 0));
+      if (ids[id] && q > 0) cart[id] = q;
+    });
+    if (d.notes && !$('#notes').value) $('#notes').value = d.notes;
+    draftSlot = d.slot || null;
+  }
 
   function cur() { return (catalog && catalog.currency) || 'ر.س'; }
 
@@ -207,11 +238,15 @@
     var ids = {};
     catalog.products.forEach(function (p) { ids[p.id] = true; });
     Object.keys(cart).forEach(function (id) { if (!ids[id]) delete cart[id]; });
+    restoreDraft();
 
     renderProducts();
     renderSlots();
     restoreCustomer();
     updateBar();
+
+    var last = U.store.get('lastOrder', sessionStorage);
+    if (last && last.order_id && Date.now() - last.at < LAST_ORDER_MS) showDone(last);
   }
 
   function renderProducts() {
@@ -229,7 +264,7 @@
         '<span class="prod-price">' + U.money(p.price) + ' ' + esc(cur()) + '</span></div>' +
         '<div class="stepper" role="group" aria-label="كمية ' + esc(p.name) + '">' +
           (q ? '<button type="button" data-d="-1" aria-label="أنقص">−</button><output>' + q + '</output>' : '') +
-          '<button type="button" data-d="1" class="' + (q ? '' : 'add') + '" aria-label="أضف ' + esc(p.name) + '">+</button>' +
+          '<button type="button" data-d="1" class="' + (q ? '' : 'add') + '" aria-label="أضف ' + esc(p.name) + '"' + (q >= MAX_QTY ? ' disabled' : '') + '>+</button>' +
         '</div></div>';
     }).join('');
   }
@@ -237,7 +272,7 @@
   function renderSlots() {
     var slots = catalog.delivery_slots || [];
     $('#slotsField').hidden = !slots.length;
-    var prev = (document.querySelector('input[name=slot]:checked') || {}).value;
+    var prev = (document.querySelector('input[name=slot]:checked') || {}).value || draftSlot;
     var dates = catalog.slot_dates || [];
     $('#slots').innerHTML = slots.map(function (s, i) {
       var hint = slotHint(s, dates[i]);
@@ -266,7 +301,7 @@
     var lines = cartLines();
     var count = lines.reduce(function (s, l) { return s + l.qty; }, 0);
     var total = lines.reduce(function (s, l) { return s + l.qty * l.p.price; }, 0);
-    $('#barCount').textContent = count ? count + (count === 1 ? ' صنف' : ' أصناف') : 'ما اخترت شي بعد';
+    $('#barCount').textContent = count ? pieces(count) : 'ما اخترت شي بعد';
     $('#barTotal').textContent = U.money(total) + ' ' + cur();
     $('#submitBtn').disabled = !count;
   }
@@ -279,10 +314,25 @@
     q = Math.max(0, Math.min(MAX_QTY, q));
     if (q) cart[id] = q; else delete cart[id];
     renderProducts();
-    var again = document.querySelector('.prod[data-id="' + CSS.escape(id) + '"] button[data-d="' + (q ? btn.getAttribute('data-d') : '1') + '"]');
+    var dir = q >= MAX_QTY ? '-1' : q ? btn.getAttribute('data-d') : '1';
+    var again = document.querySelector('.prod[data-id="' + CSS.escape(id) + '"] button[data-d="' + dir + '"]');
     if (again) again.focus();
+    if (q === MAX_QTY && Number(btn.getAttribute('data-d')) > 0) U.toast('الحد ' + MAX_QTY + ' لكل صنف');
     updateBar();
+    saveDraft();
   });
+
+  // Enter / "next" on the phone keyboard moves to the next field instead of submitting.
+  var FIELD_ORDER = ['name', 'phone', 'district', 'loc', 'notes'];
+  $('#orderForm').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    var i = FIELD_ORDER.indexOf(e.target.id);
+    if (i < 0) return;
+    e.preventDefault();
+    var next = $('#' + FIELD_ORDER[i + 1]);
+    if (next) next.focus();
+  });
+  $('#orderForm').addEventListener('change', saveDraft);
 
   function restoreCustomer() {
     var saved = U.store.get('customer') || {};
@@ -299,6 +349,7 @@
     var map = { name: 'nameErr', phone: 'phoneErr', district: 'districtErr', loc: 'locErr' };
     if (map[e.target.id]) setErr(map[e.target.id], '');
     if (e.target.name === 'slot') setErr('slotErr', '');
+    if (e.target.id === 'notes') saveDraft();
   });
 
   $('#orderForm').addEventListener('submit', function (e) {
@@ -328,6 +379,7 @@
 
     var btn = $('#submitBtn');
     U.busy(btn, true);
+    btn.textContent = 'جاري الإرسال…';
     API.post('placeOrder', {
       name: name,
       phone: phone,
@@ -339,29 +391,45 @@
       items: lines.map(function (l) { return { product_id: l.p.id, qty: l.qty }; }),
     }).then(function (res) {
       U.store.set('customer', { name: name, phone: phone, district: district, loc: U.safeUrl(locRaw) });
-      showDone(res, lines, res.delivery_text || (slotEl ? slotEl.value : ''));
+      var done = {
+        at: Date.now(), order_id: res.order_id, total: res.total,
+        slot: res.delivery_text || (slotEl ? slotEl.value : ''), name: name, phone: phone, district: district,
+        lines: lines.map(function (l) { return { name: l.p.name, qty: l.qty, price: l.p.price }; }),
+      };
+      U.store.set('lastOrder', done, sessionStorage);
+      U.store.del('draft', sessionStorage);
+      showDone(done);
     }).catch(function (err) {
       $('#submitErr').hidden = false;
       $('#submitErr').textContent = err.message;
       $('#submitErr').scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (err.code === 'stale_catalog' || err.code === 'closed') load();
-    }).then(function () { U.busy(btn, false); updateBar(); });
+    }).then(function () { U.busy(btn, false); btn.textContent = 'أرسل الطلب'; updateBar(); });
   });
 
-  function showDone(res, lines, slot) {
+  /** o: { order_id, total, slot, name, phone, district, lines: [{ name, qty, price }] } */
+  function showDone(o) {
     $('#orderForm').hidden = true;
     $('#bar').hidden = true;
     $('#done').hidden = false;
-    $('#orderNo').textContent = '#' + res.order_id;
-    $('#summary').innerHTML = lines.map(function (l) {
-      return '<div><span>' + esc(l.p.name) + ' × ' + l.qty + '</span><span class="num">' + U.money(l.p.price * l.qty) + ' ' + esc(cur()) + '</span></div>';
+    $('#orderNo').textContent = '#' + o.order_id;
+    var row = function (label, value) { return value ? '<div><span class="muted">' + label + '</span><span>' + value + '</span></div>' : ''; };
+    $('#summary').innerHTML = (o.lines || []).map(function (l) {
+      return '<div><span>' + esc(l.name) + ' × ' + l.qty + '</span><span class="num">' + U.money(l.price * l.qty) + ' ' + esc(cur()) + '</span></div>';
     }).join('') +
-      (slot ? '<div><span class="muted">التسليم</span><span>' + esc(slot) + '</span></div>' : '') +
-      '<div class="tot"><span>المجموع</span><span class="num">' + U.money(res.total) + ' ' + esc(cur()) + '</span></div>';
+      '<div class="tot"><span>المجموع</span><span class="num">' + U.money(o.total) + ' ' + esc(cur()) + '</span></div>' +
+      row('التسليم', esc(o.slot)) + row('الاسم', esc(o.name)) +
+      row('الجوال', o.phone ? '<bdi dir="ltr" class="num">' + esc(o.phone) + '</bdi>' : '') + row('الحي', esc(o.district));
+    var wa = catalog && catalog.whatsapp;
+    $('#waShop').hidden = !wa;
+    if (wa) $('#waShop').href = U.waLink(wa, 'السلام عليكم، بخصوص طلبي رقم #' + o.order_id + ' باسم ' + o.name);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   $('#newOrder').addEventListener('click', function () {
+    U.store.del('lastOrder', sessionStorage);
+    U.store.del('draft', sessionStorage);
+    draftSlot = null;
     cart = {};
     $('#notes').value = '';
     $('#done').hidden = true;
